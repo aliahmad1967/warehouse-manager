@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>إدارة المخازن</title>
+<link rel="icon" href="../assets/icon.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+  <!-- ============================================================
+       شاشة تسجيل الدخول
+       ============================================================ -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-icon">📦</div>
+        <h1>إدارة المخازن</h1>
+        <p>تسجيل الدخول للوصول إلى نظام إدارة المخزون</p>
+      </div>
+      <form id="formLogin">
+        <div class="login-error" id="loginError"></div>
+        <div class="form-field full" style="margin-bottom:14px;">
+          <label>اسم المستخدم</label>
+          <input type="text" id="loginUsername" autocomplete="username" autofocus required>
+        </div>
+        <div class="form-field full" style="margin-bottom:8px;">
+          <label>كلمة المرور</label>
+          <input type="password" id="loginPassword" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn-gold" id="loginSubmit" style="width:100%; justify-content:center; margin-top:12px;">تسجيل الدخول</button>
+      </form>
+      <div class="login-hint">
+        حساب افتراضي: <strong>admin</strong> / <strong>admin</strong> (مدير) — و <strong>employee</strong> / <strong>employee</strong> (موظف مخزن).<br>
+        يرجى تغيير كلمة المرور بعد أول تسجيل دخول.
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       الشريط الجانبي
+       ============================================================ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <div class="brand-icon">📦</div>
+        <div>
+          <div class="brand-title">إدارة المخازن</div>
+          <div class="brand-sub">تطبيق سطح مكتب محلي</div>
+        </div>
+      </div>
+    </div>
+    <nav class="nav" id="navMenu">
+      <button class="nav-item active" data-view="dashboard"><span class="ic">🏠</span> لوحة التحكم</button>
+      <button class="nav-item" data-view="products"><span class="ic">🗂️</span> المنتجات</button>
+      <button class="nav-item" data-view="stockIn"><span class="ic">⬇️</span> إضافة مخزون</button>
+      <button class="nav-item" data-view="stockOut"><span class="ic">⬆️</span> صرف مخزون</button>
+      <div class="nav-sep"></div>
+      <button class="nav-item" data-view="suppliers"><span class="ic">🏭</span> الموردون</button>
+      <button class="nav-item" data-view="customers"><span class="ic">👥</span> العملاء</button>
+      <div class="nav-sep"></div>
+      <button class="nav-item" data-view="reports"><span class="ic">📊</span> التقارير</button>
+      <button class="nav-item" data-view="users"><span class="ic">👤</span> المستخدمون</button>
+      <div class="nav-sep"></div>
+      <button class="nav-item" data-view="log"><span class="ic">📜</span> سجل العمليات</button>
+      <button class="nav-item" data-view="lowStock"><span class="ic">⚠️</span> تنبيهات النقص
+        <span class="nav-count" id="lowStockCount" style="display:none;">0</span>
+      </button>
+    </nav>
+    <div class="sidebar-footer" id="storageInfo">
+      البيانات محفوظة محليًا (IndexedDB).<br>جاهز للترقية إلى RealmDB / سيرفر.
+    </div>
+  </aside>
+
+  <!-- ============================================================
+       المحتوى الرئيسي
+       ============================================================ -->
+  <div class="main" id="appMain" style="display:none;">
+    <div class="topbar">
+      <div>
+        <div class="page-title" id="pageTitle">لوحة التحكم</div>
+        <div class="page-sub" id="pageSub">نظرة عامة على حالة المخزون</div>
+      </div>
+      <div class="topbar-actions">
+        <div class="search-box" id="globalSearchWrap" style="display:none;">
+          <span>🔎</span>
+          <input type="text" id="globalSearch" placeholder="ابحث بالاسم أو الكود أو التصنيف...">
+        </div>
+        <div class="user-chip" id="userChip">
+          <div class="avatar" id="userAvatar">م</div>
+          <div>
+            <div class="u-name" id="userName">—</div>
+            <div class="u-role" id="userRoleName">—</div>
+          </div>
+          <div class="user-menu" id="userMenu">
+            <button type="button" id="btnChangePassword">🔑 تغيير كلمة المرور</button>
+            <button type="button" id="btnLogout" class="danger">🚪 تسجيل الخروج</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------------- لوحة التحكم ---------------- -->
+    <section class="view active" id="view-dashboard">
+      <div class="kpi-grid">
+        <div class="kpi-card teal">
+          <div class="kpi-icon">🗂️</div>
+          <div class="kpi-label">عدد المنتجات</div>
+          <div class="kpi-value num" id="kpiProductCount">0</div>
+        </div>
+        <div class="kpi-card gold">
+          <div class="kpi-icon">💰</div>
+          <div class="kpi-label">قيمة المخزون (سعر الشراء)</div>
+          <div class="kpi-value num" id="kpiStockValue">0</div>
+        </div>
+        <div class="kpi-card success">
+          <div class="kpi-icon">📈</div>
+          <div class="kpi-label">إجمالي الكميات</div>
+          <div class="kpi-value num" id="kpiTotalQty">0</div>
+        </div>
+        <div class="kpi-card danger">
+          <div class="kpi-icon">⚠️</div>
+          <div class="kpi-label">منتجات قليلة الكمية</div>
+          <div class="kpi-value num" id="kpiLowStock">0</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>آخر العمليات</h3>
+          <span class="hint">أحدث 8 حركات</span>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>التاريخ</th><th>المنتج</th><th>النوع</th><th>الكمية</th><th>الطرف</th><th>ملاحظة</th></tr></thead>
+              <tbody id="dashboardRecentMovements"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>منتجات بحاجة لإعادة التزويد</h3>
+          <span class="hint">أقل من أو يساوي الحد الأدنى</span>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>المنتج</th><th>الكود</th><th>الكمية الحالية</th><th>الحد الأدنى</th></tr></thead>
+              <tbody id="dashboardLowStock"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------- المنتجات ---------------- -->
+    <section class="view" id="view-products">
+      <div class="page-toolbar">
+        <span class="hint-chip" id="productsCountHint">0 منتج</span>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost btn-sm" id="btnPrintAllBarcodes">🏷️ طباعة كل الباركودات</button>
+        <button class="btn btn-gold btn-sm" id="btnAddProduct">+ منتج جديد</button>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>قائمة المنتجات</h3></div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>المنتج</th><th>الكود (SKU)</th><th>التصنيف</th>
+                  <th>سعر الشراء</th><th>سعر البيع</th><th>الكمية</th><th>الحالة</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="productsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------- إضافة مخزون ---------------- -->
+    <section class="view" id="view-stockIn">
+      <div class="panel" style="max-width:560px;">
+        <div class="panel-head"><h3>تسجيل عملية إضافة مخزون</h3></div>
+        <div class="panel-body" style="padding:20px;">
+          <form id="formStockIn">
+            <div class="scan-row">
+              <span>🏷️</span>
+              <input type="text" id="stockInScan" placeholder="امسح الباركود أو اكتب كود المنتج ثم Enter..." autocomplete="off">
+              <button type="button" class="cam" id="stockInScanCam" title="مسح بالكاميرا">📷</button>
+            </div>
+            <div class="form-grid">
+              <div class="form-field full">
+                <label>المنتج</label>
+                <select id="stockInProduct" required></select>
+              </div>
+              <div class="form-field">
+                <label>المورد (اختياري)</label>
+                <select id="stockInSupplier"></select>
+              </div>
+              <div class="form-field">
+                <label>الكمية المضافة</label>
+                <input type="number" id="stockInQty" min="1" required>
+              </div>
+              <div class="form-field">
+                <label>التاريخ</label>
+                <input type="date" id="stockInDate" required>
+              </div>
+              <div class="form-field full">
+                <label>ملاحظة (اختياري)</label>
+                <input type="text" id="stockInNote" placeholder="مثال: توريد من المورد الرئيسي">
+              </div>
+            </div>
+            <div style="margin-top:18px; display:flex; justify-content:flex-end;">
+              <button type="submit" class="btn btn-teal">تسجيل الإضافة</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------- صرف مخزون ---------------- -->
+    <section class="view" id="view-stockOut">
+      <div class="panel" style="max-width:560px;">
+        <div class="panel-head"><h3>تسجيل عملية صرف مخزون</h3></div>
+        <div class="panel-body" style="padding:20px;">
+          <form id="formStockOut">
+            <div class="scan-row">
+              <span>🏷️</span>
+              <input type="text" id="stockOutScan" placeholder="امسح الباركود أو اكتب كود المنتج ثم Enter..." autocomplete="off">
+              <button type="button" class="cam" id="stockOutScanCam" title="مسح بالكاميرا">📷</button>
+            </div>
+            <div class="form-grid">
+              <div class="form-field full">
+                <label>المنتج</label>
+                <select id="stockOutProduct" required></select>
+              </div>
+              <div class="form-field">
+                <label>العميل (اختياري)</label>
+                <select id="stockOutCustomer"></select>
+              </div>
+              <div class="form-field">
+                <label>الكمية المصروفة</label>
+                <input type="number" id="stockOutQty" min="1" required>
+              </div>
+              <div class="form-field">
+                <label>التاريخ</label>
+                <input type="date" id="stockOutDate" required>
+              </div>
+              <div class="form-field full">
+                <label>ملاحظة (اختياري)</label>
+                <input type="text" id="stockOutNote" placeholder="مثال: صرف لطلب عميل">
+              </div>
+            </div>
+            <div id="stockOutAvailability" class="field-error"></div>
+            <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+              <button type="submit" class="btn btn-gold">تسجيل الصرف</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------- الموردون ---------------- -->
+    <section class="view" id="view-suppliers">
+      <div class="page-toolbar">
+        <span class="hint-chip" id="suppliersCountHint">0 مورد</span>
+        <div class="spacer"></div>
+        <button class="btn btn-gold btn-sm" id="btnAddSupplier">+ مورد جديد</button>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>قائمة الموردين</h3></div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>المورد</th><th>الهاتف</th><th>البريد الإلكتروني</th><th>الرقم الضريبي</th><th>ملاحظات</th><th></th></tr></thead>
+              <tbody id="suppliersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------- العملاء ---------------- -->
+    <section class="view" id="view-customers">
+      <div class="page-toolbar">
+        <span class="hint-chip" id="customersCountHint">0 عميل</span>
+        <div class="spacer"></div>
+        <button class="btn btn-gold btn-sm" id="btnAddCustomer">+ عميل جديد</button>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>قائمة العملاء</h3></div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>العميل</th><th>الهاتف</th><th>البريد الإلكتروني</th><th>العنوان</th><th>ملاحظات</th><th></th></tr></thead>
+              <tbody id="customersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------- التقارير ---------------- -->
+    <section class="view" id="view-reports">
+      <div class="report-toolbar">
+        <div class="form-field">
+          <label>من تاريخ</label>
+          <input type="date" id="repFrom">
+        </div>
+        <div class="form-field">
+          <label>إلى تاريخ</label>
+          <input type="date" id="repTo">
+        </div>
+        <div class="form-field" style="flex-direction:row; align-items:flex-end;">
+          <div class="seg" id="repRanges">
+            <button type="button" data-range="today">اليوم</button>
+            <button type="button" data-range="week">الأسبوع</button>
+            <button type="button" data-range="month" class="on">الشهر</button>
+            <button type="button" data-range="all">الكل</button>
+          </div>
+        </div>
+        <div class="spacer"></div>
+        <div class="actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnRepPdf">🖨️ تصدير PDF</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnRepExcel">📊 تصدير Excel</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="repKpis"></div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:22px;" class="rep-col-2">
+        <div class="panel">
+          <div class="panel-head"><h3>الأكثر صرفًا</h3><span class="hint">خلال الفترة</span></div>
+          <div class="panel-body">
+            <div class="table-wrap"><table>
+              <thead><tr><th>المنتج</th><th>الكمية</th><th>الإيراد</th><th>الربح</th></tr></thead>
+              <tbody id="repBestSellers"></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>الأكثر إضافةً (توريد)</h3><span class="hint">خلال الفترة</span></div>
+          <div class="panel-body">
+            <div class="table-wrap"><table>
+              <thead><tr><th>المنتج</th><th>الكمية</th><th>قيمة التوريد</th><th>عدد المرات</th></tr></thead>
+              <tbody id="repTopIn"></tbody>
+            </table></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>حركة المخزون خلال الفترة</h3>
+          <span class="hint" id="repMovementCount">0 حركة</span>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>التاريخ</th><th>المنتج</th><th>النوع</th><th>الكمية</th><th>الطرف</th><th>سعر الشراء</th><th>سعر البيع</th><th>الملاحظة</th></tr></thead>
+              <tbody id="repMovements"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------- سجل العمليات ---------------- -->
+    <section class="view" id="view-log">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>سجل جميع العمليات</h3>
+          <span class="hint" id="logCountHint">0 عملية</span>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>التاريخ</th><th>المنتج</th><th>النوع</th><th>الكمية</th><th>الطرف</th><th>الرصيد بعد العملية</th><th>ملاحظة</th></tr></thead>
+              <tbody id="logTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------- تنبيهات النقص ---------------- -->
+    <section class="view" id="view-lowStock">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>المنتجات التي وصلت أو تجاوزت الحد الأدنى</h3>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>المنتج</th><th>الكود</th><th>التصنيف</th><th>الكمية الحالية</th><th>الحد الأدنى</th><th></th></tr></thead>
+              <tbody id="lowStockTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------- المستخدمون ---------------- -->
+    <section class="view" id="view-users">
+      <div class="page-toolbar">
+        <span class="hint-chip" id="usersCountHint">0 مستخدم</span>
+        <div class="spacer"></div>
+        <button class="btn btn-gold btn-sm" id="btnAddUser">+ مستخدم جديد</button>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>إدارة المستخدمين والصلاحيات</h3></div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>المستخدم</th><th>الاسم الكامل</th><th>الدور</th><th>الحالة</th><th>آخر دخول</th><th></th></tr></thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============================================================
+       نافذة إضافة / تعديل منتج
+       ============================================================ -->
+  <div class="modal-overlay" id="productModalOverlay">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="productModalTitle">منتج جديد</h3>
+        <button class="modal-close" id="productModalClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="formProduct">
+          <input type="hidden" id="productId">
+          <div class="form-grid">
+            <div class="form-field full">
+              <label>اسم المنتج *</label>
+              <input type="text" id="productName" required>
+              <div class="field-error" id="err-productName"></div>
+            </div>
+            <div class="form-field">
+              <label>كود المنتج (SKU) *</label>
+              <input type="text" id="productSku" required>
+              <div class="field-error" id="err-productSku"></div>
+            </div>
+            <div class="form-field">
+              <label>التصنيف</label>
+              <input type="text" id="productCategory" placeholder="مثال: أدوات كهربائية">
+            </div>
+            <div class="form-field">
+              <label>سعر الشراء *</label>
+              <input type="number" id="productPurchasePrice" min="0" step="0.01" required>
+            </div>
+            <div class="form-field">
+              <label>سعر البيع *</label>
+              <input type="number" id="productSellingPrice" min="0" step="0.01" required>
+            </div>
+            <div class="form-field">
+              <label>الكمية الحالية *</label>
+              <input type="number" id="productQuantity" min="0" required>
+            </div>
+            <div class="form-field">
+              <label>الحد الأدنى للمخزون *</label>
+              <input type="number" id="productMinStock" min="0" required>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="btnCancelProduct">إلغاء</button>
+        <button class="btn btn-gold" id="btnSaveProduct">حفظ المنتج</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       نافذة إضافة / تعديل مورد أو عميل (مشتركة)
+       ============================================================ -->
+  <div class="modal-overlay" id="partyModalOverlay">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="partyModalTitle">مورد جديد</h3>
+        <button class="modal-close" id="partyModalClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="formParty">
+          <input type="hidden" id="partyId">
+          <div class="form-grid">
+            <div class="form-field full">
+              <label>الاسم *</label>
+              <input type="text" id="partyName" required>
+              <div class="field-error" id="err-partyName"></div>
+            </div>
+            <div class="form-field">
+              <label>الهاتف</label>
+              <input type="text" id="partyPhone">
+            </div>
+            <div class="form-field">
+              <label>البريد الإلكتروني</label>
+              <input type="email" id="partyEmail">
+            </div>
+            <div class="form-field">
+              <label>الرقم الضريبي</label>
+              <input type="text" id="partyTaxNo">
+            </div>
+            <div class="form-field">
+              <label>العنوان</label>
+              <input type="text" id="partyAddress">
+            </div>
+            <div class="form-field full">
+              <label>ملاحظات</label>
+              <textarea id="partyNotes" rows="2"></textarea>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="btnCancelParty">إلغاء</button>
+        <button class="btn btn-gold" id="btnSaveParty">حفظ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       نافذة الباركود
+       ============================================================ -->
+  <div class="modal-overlay" id="barcodeModalOverlay">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>الباركود — <span id="barcodeModalTitle">منتج</span></h3>
+        <button class="modal-close" id="barcodeModalClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="barcode-area" id="barcodeSvgHolder"></div>
+        <div class="barcode-meta" id="barcodeMeta"></div>
+      </div>
+      <div class="modal-foot start">
+        <button class="btn btn-teal" id="btnPrintBarcode">🖨️ طباعة</button>
+        <button class="btn btn-ghost" id="btnCloseBarcode">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       نافذة المسح بالكاميرا
+       ============================================================ -->
+  <div class="modal-overlay" id="scannerModalOverlay">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-head">
+        <h3>📷 مسح الباركود بالكاميرا</h3>
+        <button class="modal-close" id="scannerClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="scanner-box">
+          <video id="scannerVideo" playsinline muted></video>
+          <div class="scanner-frame"></div>
+        </div>
+        <div class="scanner-result" id="scannerResult"></div>
+        <div class="scanner-hint" id="scannerHint">وجّه الكاميرا نحو الباركود وثبّت اللقطة... (أو استخدم قارئًا خارجيًا يعمل كلوحة مفاتيح)</div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="btnCloseScanner">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       نافذة إضافة / تعديل مستخدم
+       ============================================================ -->
+  <div class="modal-overlay" id="userModalOverlay">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="userModalTitle">مستخدم جديد</h3>
+        <button class="modal-close" id="userModalClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="formUser">
+          <input type="hidden" id="userId">
+          <div class="form-grid">
+            <div class="form-field">
+              <label>اسم المستخدم *</label>
+              <input type="text" id="userUsername" required>
+              <div class="field-error" id="err-userUsername"></div>
+            </div>
+            <div class="form-field">
+              <label>الاسم الكامل</label>
+              <input type="text" id="userFullName">
+            </div>
+            <div class="form-field">
+              <label>الدور *</label>
+              <select id="userRole">
+                <option value="employee">موظف مخزن</option>
+                <option value="admin">مدير</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label>كلمة المرور</label>
+              <input type="password" id="userPassword" autocomplete="new-password">
+              <div class="field-error" id="err-userPassword"></div>
+            </div>
+            <div class="form-field full">
+              <label style="flex-direction:row; align-items:center; gap:8px; display:flex; cursor:pointer;">
+                <input type="checkbox" id="userActive" style="width:auto;" checked> الحساب نشط
+              </label>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="btnCancelUser">إلغاء</button>
+        <button class="btn btn-gold" id="btnSaveUser">حفظ المستخدم</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       نافذة تغيير كلمة المرور
+       ============================================================ -->
+  <div class="modal-overlay" id="passwordModalOverlay">
+    <div class="modal" style="max-width:380px;">
+      <div class="modal-head">
+        <h3>🔑 تغيير كلمة المرور</h3>
+        <button class="modal-close" id="passwordModalClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="formPassword">
+          <div class="field-error" id="pwError"></div>
+          <div class="form-field full" style="margin-bottom:14px;">
+            <label>كلمة المرور الحالية</label>
+            <input type="password" id="oldPassword" autocomplete="current-password" required>
+          </div>
+          <div class="form-field full">
+            <label>كلمة المرور الجديدة</label>
+            <input type="password" id="newPassword" autocomplete="new-password" minlength="4" required>
+          </div>
+        </form>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="btnCancelPassword">إلغاء</button>
+        <button class="btn btn-gold" id="btnSavePassword">حفظ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- حاوية التنبيهات المنبثقة (Toasts) -->
+  <div class="toast-stack" id="toastStack"></div>
+
+<script src="../vendor/JsBarcode.all.min.js"></script>
+<script src="../vendor/xlsx.full.min.js"></script>
+<script src="js/data/datastore.js"></script>
+<script src="js/data/repositories.js"></script>
+<script src="js/services/services.js"></script>
+<script src="js/services/reports.js"></script>
+<script src="js/ui/views/dashboard.js"></script>
+<script src="js/ui/views/products.js"></script>
+<script src="js/ui/views/stock.js"></script>
+<script src="js/ui/views/parties.js"></script>
+<script src="js/ui/views/log.js"></script>
+<script src="js/ui/views/lowstock.js"></script>
+<script src="js/ui/views/reports.js"></script>
+<script src="js/ui/views/users.js"></script>
+<script src="js/ui/barcode.js"></script>
+<script src="js/ui/auth.js"></script>
+<script src="js/ui/app.js"></script>
+</body>
+</html>
